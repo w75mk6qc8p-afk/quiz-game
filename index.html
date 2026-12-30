@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحدي الأسئلة السريعة</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; padding: 16px;
+    }
+    .card {
+      width: 100%; max-width: 480px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 20px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-size: 14px; color: #94a3b8; }
+    .badge { background: #334155; color: #38bdf8; padding: 4px 12px; border-radius: 999px; font-weight: 700; }
+    .timer { font-weight: 800; color: #fbbf24; }
+    h1 { font-size: 24px; margin: 0 0 10px; text-align: center; }
+    .q { font-size: 20px; line-height: 1.5; margin: 16px 0 20px; font-weight: 700; }
+    .cats, .opts { display: grid; gap: 10px; }
+    button {
+      width: 100%; padding: 14px 16px; border: 1px solid #475569; border-radius: 14px;
+      background: #0f172a; color: #f8fafc; font-size: 16px; font-weight: 600; cursor: pointer;
+      transition: .15s transform, .15s background;
+    }
+    button:active { transform: scale(.98); }
+    button.primary { background: #2563eb; border-color: #3b82f6; }
+    button.correct { background: #16a34a; border-color: #22c55e; }
+    button.wrong { background: #dc2626; border-color: #ef4444; }
+    .hide { display: none; }
+    .center { text-align: center; }
+    .score-big { font-size: 48px; font-weight: 900; color: #38bdf8; margin: 12px 0; }
+    p { color: #cbd5e1; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="start">
+      <h1>تحدي الأسئلة والتحديات</h1>
+      <p class="center">اختر نوع الجولة وابدأ (15 ثانية لكل سؤال):</p>
+      <div class="cats">
+        <button class="primary" onclick="startGame('all')">🔥 كوكتيل (الكل)</button>
+        <button onclick="startGame('عامة')">🧠 معلومات عامة</button>
+        <button onclick="startGame('تحدي')">⚡ تحديات وسرعة</button>
+        <button onclick="startGame('ألعاب')">🎮 ألعاب وتقنية</button>
+      </div>
+    </div>
+
+    <div id="game" class="hide">
+      <div class="top">
+        <span class="badge" id="catLabel"></span>
+        <span>النقاط: <b id="score">0</b></span>
+        <span class="timer">⏳ <span id="time">15</span></span>
+      </div>
+      <div class="q" id="question"></div>
+      <div class="opts" id="options"></div>
+    </div>
+
+    <div id="end" class="hide center">
+      <h1>انتهت الجولة!</h1>
+      <div class="score-big" id="finalScore"></div>
+      <p id="finalMsg"></p>
+      <button class="primary" onclick="resetGame()">العب مرة ثانية</button>
+    </div>
+  </div>
+
+  <script>
+    const bank = [
+      { c: "عامة", q: "ما هو أسرع حيوان بري في العالم؟", o: ["الأسد", "الفهد", "النمر", "الغزال"], a: 1 },
+      { c: "عامة", q: "ما هي أكبر قارة في العالم من حيث المساحة؟", o: ["أفريقيا", "أوروبا", "آسيا", "أمريكا الشمالية"], a: 2 },
+      { c: "عامة", q: "كم عدد كواكب المجموعة الشمسية؟", o: ["7", "8", "9", "10"], a: 1 },
+      { c: "تحدي", q: "تحدي: لو معك 3 تفاحات وأخذت منها 2، كم معك الآن؟", o: ["1", "2", "3", "0"], a: 1 },
+      { c: "تحدي", q: "تحدي: شيء يمشي بلا أرجل ويبكي بلا عيون؟", o: ["الريح", "السحاب", "النهر", "الظل"], a: 1 },
+      { c: "تحدي", q: "تحدي: ما هو الرقم الذي يساوي (5 × 5 + 5 ÷ 5)؟", o: ["6", "26", "30", "10"], a: 1 },
+      { c: "ألعاب", q: "في لعبة Minecraft، أي أداة تُستخدم لتكسير الحجر بسرعة؟", o: ["الفأس", "المعول (Pickaxe)", "المجرفة", "السيف"], a: 1 },
+      { c: "ألعاب", q: "ما اسم العملة الأساسية داخل لعبة Fortnite؟", o: ["Robux", "V-Bucks", "Coins", "Gems"], a: 1 },
+      { c: "ألعاب", q: "أي شركة طورت لعبة Rocket League؟", o: ["Psyonix", "Valve", "Riot", "EA"], a: 0 },
+      { c: "عامة", q: "ما هو الغاز الذي تحتاجه النباتات للقيام بعملية البناء الضوئي؟", o: ["الأكسجين", "ثاني أكسيد الكربون", "النيتروجين", "الهيدروجين"], a: 1 },
+      { c: "تحدي", q: "تحدي: تجاوزت المتسابق في المركز الثاني، كم يصبح مركزك؟", o: ["الأول", "الثاني", "الثالث", "الرابع"], a: 1 },
+      { c: "ألعاب", q: "ما هي اللغة الأساسية لتصميم هيكل صفحات الويب؟", o: ["Python", "HTML", "C++", "Java"], a: 1 }
+    ];
+
+    let list = [], idx = 0, score = 0, timer = null, timeLeft = 15, locked = false;
+
+    const $ = id => document.getElementById(id);
+
+    function startGame(cat) {
+      list = (cat === 'all' ? [...bank] : bank.filter(x => x.c === cat))
+        .sort(() => Math.random() - 0.5);
+      idx = 0; score = 0;
+      $('start').classList.add('hide');
+      $('end').classList.add('hide');
+      $('game').classList.remove('hide');
+      showQ();
+    }
+
+    function showQ() {
+      if (idx >= list.length) return finish();
+      locked = false;
+      timeLeft = 15;
+      const item = list[idx];
+      $('catLabel').textContent = `${item.c} (${idx + 1}/${list.length})`;
+      $('score').textContent = score;
+      $('question').textContent = item.q;
+      $('time').textContent = timeLeft;
+
+      const box = $('options');
+      box.innerHTML = '';
+      item.o.forEach((txt, i) => {
+        const b = document.createElement('button');
+        b.textContent = txt;
+        b.onclick = () => pick(i, b);
+        box.appendChild(b);
+      });
+
+      clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft--;
+        $('time').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          reveal(-1);
+        }
+      }, 1000);
+    }
+
+    function pick(i, btn) {
+      if (locked) return;
+      clearInterval(timer);
+      reveal(i, btn);
+    }
+
+    function reveal(i, btn) {
+      locked = true;
+      const item = list[idx];
+      const buttons = [...$('options').children];
+      if (i === item.a) {
+        score += 10 + timeLeft;
+        btn.classList.add('correct');
+      } else {
+        if (btn) btn.classList.add('wrong');
+        buttons[item.a].classList.add('correct');
+      }
+      $('score').textContent = score;
+      setTimeout(() => { idx++; showQ(); }, 1000);
+    }
+
+    function finish() {
+      clearInterval(timer);
+      $('game').classList.add('hide');
+      $('end').classList.remove('hide');
+      $('finalScore').textContent = score;
+      const max = list.length * 25;
+      $('finalMsg').textContent = score >= max * 0.7 ? "أسطورة! 🔥" : score >= max * 0.4 ? "حلو، تقدر تجيب أعلى! 💪" : "حاول مرة ثانية! 😉";
+    }
+
+    function resetGame() {
+      $('end').classList.add('hide');
+      $('start').classList.remove('hide');
+    }
+  </script>
+</body>
+</html>
